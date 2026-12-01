@@ -21,10 +21,9 @@ dev = ['pycachy']
 Repository = "https://github.com/AnswerDotAI/shell_sage"
 Documentation = "https://AnswerDotAI.github.io/shell_sage"
 
-[project.entry-points.nbdev]
+
+[project.entry-points.fastship]
 shell_sage = "shell_sage._modidx:d"
-
-
 [project.scripts]
 ssage = "shell_sage.core:main"
 ssage_extract = "shell_sage.core:extract"
@@ -35,11 +34,17 @@ version = {attr = "shell_sage.__version__"}
 [tool.setuptools.packages.find]
 include = ["shell_sage"]
 
-[tool.nbdev]
-to_meta = ["export"]
-allowed_metadata_keys = ['solveit']
-allowed_cell_metadata_keys = ['solveit_ai']
-custom_sidebar = false
-
 [tool.chkstyle]
 skip_paths = ["_modidx.py"]
+
+[tool.fastship]
+to-meta = ["export"]
+allowed-metadata-keys = ['solveit']
+allowed-cell-metadata-keys = ['solveit_ai']
+math = "dollars"
+title = "shell_sage"
+site-url = "https://AnswerDotAI.github.io/shell_sage"
+description = "Your favorite AI buddy right in your terminal"
+open-graph = true
+twitter-card = true
+toc = true

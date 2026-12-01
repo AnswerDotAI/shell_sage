@@ -1,9 +1,0 @@
-project:
-  output-dir: _docs
-
-website:
-  title: "shell_sage"
-  site-url: "https://AnswerDotAI.github.io/shell_sage"
-  description: "Your favorite AI buddy right in your terminal"
-  repo-branch: main
-  repo-url: "https://github.com/AnswerDotAI/shell_sage"
