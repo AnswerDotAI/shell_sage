@@ -4,7 +4,6 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "shell-sage"
-dynamic = ["version"]
 description = "Your favorite AI buddy right in your terminal"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -13,6 +12,7 @@ authors = [{name = "ncoop57", email = "nc@answer.ai"}]
 keywords = ['nbdev', 'jupyter', 'notebook', 'python']
 classifiers = ["Natural Language :: English", "Intended Audience :: Developers", "Development Status :: 3 - Alpha", "Programming Language :: Python :: 3", "Programming Language :: Python :: 3 :: Only"]
 dependencies = ['fastcore>=2.1.3', 'rgapi>=0.1.16', 'fastlite', 'pyperclip', 'rich', 'safecmd', 'python-fastllm>=0.0.76', 'fastllm-claude-code>=0.0.7']
+version = "1.1.7"
 
 [project.optional-dependencies]
 dev = ['pycachy']
@@ -27,9 +27,6 @@ shell_sage = "shell_sage._modidx:d"
 [project.scripts]
 ssage = "shell_sage.core:main"
 ssage_extract = "shell_sage.core:extract"
-
-[tool.setuptools.dynamic]
-version = {attr = "shell_sage.__version__"}
 
 [tool.setuptools.packages.find]
 include = ["shell_sage"]

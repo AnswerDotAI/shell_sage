@@ -21,7 +21,7 @@ from rich.spinner import Spinner
 from rich.console import Console
 from rich.markdown import CodeBlock, Markdown
 from rich.syntax import Syntax
-from . import __version__
+from importlib.metadata import version
 from .config import *
 from subprocess import check_output as co, DEVNULL
 from safecmd import bash
@@ -324,7 +324,7 @@ def mk_db():
 @call_parse
 async def main(
     query: Annotated[str, 'The query to send to the LLM', dict(nargs='+')],
-    v: Annotated[str, "Print version", dict(action='version')] = '%(prog)s ' + __version__,
+    v: Annotated[str, "Print version", dict(action='version')] = '%(prog)s ' + version('shell-sage'),
     pid: str = 'current',  # `current`, `all` or tmux pane_id (e.g. %0) for context
     skip_system: bool = False,  # Whether to skip system information in the AI's context
     history_lines: int = None,  # Number of history lines. Defaults to tmux scrollback history length
