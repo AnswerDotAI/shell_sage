@@ -170,14 +170,14 @@ def get_pane(n, pid=None):
 
 # %% #fc27cf67
 def get_panes(n):
-    cid = co(['tmux', 'display-message', '-p', '#{pane_id}'], text=True).strip()
-    pids = [p for p in co(['tmux', 'list-panes', '-F', '#{pane_id}'], text=True).splitlines()]        
+    cid = _tmux_fmt('#{pane_id}')
+    pids = co(['tmux', 'list-panes', '-F', '#{pane_id}'], text=True).splitlines()
     return '\n'.join(f"<pane id={p} {'active' if p==cid else ''}>{get_pane(n, p)}</pane>" for p in pids)        
 
 # %% #3d77f1a1
 def tmux_history_lim():
     if not os.environ.get('TMUX'): return 3000
-    lim = co(['tmux', 'display-message', '-p', '#{history-limit}'], text=True).strip()
+    lim = _tmux_fmt('#{history-limit}')
     return int(lim) if lim.isdigit() else 3000
 
 
@@ -191,7 +191,7 @@ def get_hist_tmux(n, pid='current'):
     except subprocess.CalledProcessError: return None
 
 # %% #0eda0216
-def get_hist_osa(n, pid=''):
+def get_hist_osa(n):
     script = ({
         'Apple_Terminal':'tell application "Terminal" to get the contents of the selected tab of the front window',
         'iTerm.app':'tell application id "com.googlecode.iterm2" to get text of current session of current tab of current window',
@@ -229,16 +229,17 @@ def _pause_live():
     try: yield
     finally: _live.start()
 
+def _preview(v):
+    s = str(v)
+    return s if len(s) <= 50 else s[:50] + '...'
+
 def with_permission(action_desc):
     def decorator(func):
         @wraps(func)
         def wrapper(*args, **kwargs):
-            global _res
             with _pause_live():
-                limit = 50
-                details_dict = {'args': [str(arg)[:limit] + ('...' if len(str(arg)) > limit else '') for arg in args],
-                    'kwargs': {k: str(v)[:limit] + ('...' if len(str(v)) > limit else '') for k, v in kwargs.items()}}
-                print(f"About to {action_desc} with the following arguments:", str(details_dict) if args else str(kwargs))
+                details = dict(args=[_preview(v) for v in args], kwargs={k:_preview(v) for k,v in kwargs.items()}) if args else kwargs
+                print(f"About to {action_desc} with the following arguments:", str(details))
                 if IN_NOTEBOOK or func.__name__ in _always_allow: return func(*args, **kwargs)
                 res = input("Execute this? (y/n/a=always/suggestion): ").lower().strip()
                 print()
@@ -341,9 +342,8 @@ async def main(
     raw: bool = False,  # Skip markdown rendering and print plain text
     custom_instructions: str = None,  # Extra instructions appended to the system prompt
 ):
-    safecmd = None
     opts = get_opts(history_lines=history_lines, model=model, search=search, api_name=api_name, base_url=base_url, api_key=api_key,
-        code_theme=code_theme, code_lexer=code_lexer, think=think, trust=trust, safecmd=safecmd, log=None,
+        code_theme=code_theme, code_lexer=code_lexer, think=think, trust=trust, safecmd=None, log=None,
         custom_instructions=custom_instructions)
     if opts.trust: _always_allow.update(t.strip() for t in opts.trust.split(','))
     res=""
@@ -351,7 +351,7 @@ async def main(
         with (nullcontext() if raw else Live(Spinner("dots", text="Connecting..."), auto_refresh=False)) as live:
             global _live, _md
             _live = live
-            if mode not in ['default', 'sassy']: raise Exception(f"{mode} is not valid. Must be one of the following: ['default', 'sassy']")
+            if mode not in sps: raise Exception(f"{mode} is not valid. Must be one of the following: {list(sps)}")
             
             _md = noop if raw else partial(Markdown, code_theme=opts.code_theme, inline_code_lexer=opts.code_lexer,
                 inline_code_theme=opts.code_theme)
@@ -377,11 +377,9 @@ async def main(
 
             sage = get_sage(opts.model, mode, search=opts.search, use_safecmd=opts.safecmd, custom_instructions=opts.custom_instructions,
                 api_name=opts.api_name or None, base_url=opts.base_url, api_key=opts.api_key)
-            if raw:
-                async for res in get_res(sage, query, think=opts.think): pass
-                builtins.print(res)
-            else:
-                async for res in get_res(sage, query, think=opts.think): live.update(_md(res), refresh=True)
+            async for res in get_res(sage, query, think=opts.think):
+                if not raw: live.update(_md(res), refresh=True)
+            if raw: builtins.print(res)
             
         # Handle logging if the log flag is set
         if opts.log:

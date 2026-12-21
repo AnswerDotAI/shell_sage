@@ -9,11 +9,7 @@ ip.run_line_magic('rehashx', '')
 def export(line): ip.run_line_magic('env', line)
 
 def _builtin_transformer(lines):
-    new_lines = []
-    for line in lines:
-        if line.strip().startswith('export '): line = line.replace('export ', '%export ', 1)
-        new_lines.append(line)
-    return new_lines
+    return [line.replace('export ', '%export ', 1) if line.strip().startswith('export ') else line for line in lines]
 
 ip.input_transformers_cleanup.append(_builtin_transformer)
 
