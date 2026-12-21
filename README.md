@@ -163,7 +163,7 @@ ShellSage can be customized through a configuration file located at `~/.config/s
 search = ''                             # Web search effort for supported models: l, m, or h
 think = ''                              # Reasoning effort for supported models: l, m, or h
 trust = ''                              # Comma-delimited list of tools to always allow
-mode = 'default'                        # or "sassy"
+mode = default                          # or sassy; --mode overrides this setting
 api_name =                              # API format override: openai for Responses, openai_chat for Chat Completions
 base_url = ''                           # Alternative API base URL
 api_key = ''                            # API key override instead of the default env var

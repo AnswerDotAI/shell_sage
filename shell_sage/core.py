@@ -329,7 +329,7 @@ async def main(
     pid: str = 'current',  # `current`, `all` or tmux pane_id (e.g. %0) for context
     skip_system: bool = False,  # Whether to skip system information in the AI's context
     history_lines: int = None,  # Number of history lines. Defaults to tmux scrollback history length
-    mode: str = 'default', # Available ShellSage modes: ['default', 'sassy']
+    mode: str = None, # Override the configured mode (default or sassy)
     model: str = None,  # The LLM model or fastllm short name, optionally vendor-prefixed (e.g. 'opus', 'codex/sol', 'claude_code/sonn')
     api_name: str = None,  # API format override (e.g. 'openai' for Responses)
     search: str = None, # Wheather to allow the LLM to search the internet
@@ -342,7 +342,7 @@ async def main(
     raw: bool = False,  # Skip markdown rendering and print plain text
     custom_instructions: str = None,  # Extra instructions appended to the system prompt
 ):
-    opts = get_opts(history_lines=history_lines, model=model, search=search, api_name=api_name, base_url=base_url, api_key=api_key,
+    opts = get_opts(history_lines=history_lines, model=model, mode=mode, search=search, api_name=api_name, base_url=base_url, api_key=api_key,
         code_theme=code_theme, code_lexer=code_lexer, think=think, trust=trust, safecmd=None, log=None,
         custom_instructions=custom_instructions)
     if opts.trust: _always_allow.update(t.strip() for t in opts.trust.split(','))
@@ -351,7 +351,7 @@ async def main(
         with (nullcontext() if raw else Live(Spinner("dots", text="Connecting..."), auto_refresh=False)) as live:
             global _live, _md
             _live = live
-            if mode not in sps: raise Exception(f"{mode} is not valid. Must be one of the following: {list(sps)}")
+            if opts.mode not in sps: raise Exception(f"{opts.mode} is not valid. Must be one of the following: {list(sps)}")
             
             _md = noop if raw else partial(Markdown, code_theme=opts.code_theme, inline_code_lexer=opts.code_lexer,
                 inline_code_theme=opts.code_theme)
@@ -375,7 +375,7 @@ async def main(
             
             query = f'{ctxt}\n<query>\n{query}\n</query>'
 
-            sage = get_sage(opts.model, mode, search=opts.search, use_safecmd=opts.safecmd, custom_instructions=opts.custom_instructions,
+            sage = get_sage(opts.model, opts.mode, search=opts.search, use_safecmd=opts.safecmd, custom_instructions=opts.custom_instructions,
                 api_name=opts.api_name or None, base_url=opts.base_url, api_key=opts.api_key)
             async for res in get_res(sage, query, think=opts.think):
                 if not raw: live.update(_md(res), refresh=True)
@@ -385,7 +385,7 @@ async def main(
         if opts.log:
             db = mk_db()
             db.logs.insert(Log(timestamp=datetime.now().isoformat(), query=query,
-                response=res, model=opts.model, mode=mode))
+                response=res, model=opts.model, mode=opts.mode))
     except KeyboardInterrupt: print("Interrupted.")
 
 # %% #f093b48b
