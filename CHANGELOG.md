@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 1.1.7
+
+### Bug Fixes
+
+- Remove the ignored AppleScript history pid ([#107](https://github.com/AnswerDotAI/shell_sage/pull/107)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 1.1.6
 
 ### New Features
