@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 1.1.8
+
+### Bug Fixes
+
+- Honor the configured ShellSage mode ([#108](https://github.com/AnswerDotAI/shell_sage/pull/108)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 1.1.7
 
 ### Bug Fixes
