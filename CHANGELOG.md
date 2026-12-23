@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 1.1.9
+
+### Bug Fixes
+
+- Stop repeating streamed replies after tool prompts ([#109](https://github.com/AnswerDotAI/shell_sage/pull/109)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 1.1.8
 
 ### Bug Fixes
