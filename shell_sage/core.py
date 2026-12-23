@@ -9,6 +9,7 @@ __all__ = ['console', 'print', 'sp', 'ssp', 'default_cfg', 'tools', 'sps', 'log_
 
 # %% #d7c5634a
 from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
 from datetime import datetime
 from fastcore.script import *
 from fastcore.tools import *
@@ -42,9 +43,6 @@ def __rich_console__(self:CodeBlock, console, options):
 # %% #9d52ca34
 console = Console()
 print = console.print
-_live = None
-_res = ""
-_md = None
 
 # %% #35b6944f
 sp = '''<assistant>You are ShellSage (ssage), a command-line teaching assistant created to help users learn and master shell commands and system administration.</assistant>
@@ -214,20 +212,38 @@ def get_opts(**opts):
     return AttrDict(opts)
 
 # %% #36a4cb93
-_always_allow = set()  # Session-level tracking of auto-approved tools
+class _Terminal:
+    def __init__(self, trust='', raw=False):
+        self.allowed = {t.strip() for t in trust.split(',')} if trust else set()
+        self.raw = raw
+        self.print = builtins.print if raw else console.print
+        self.live,self.text,self.shown = None,'',''
 
-@contextmanager
-def _pause_live():
-    global _res
-    if _live is None:
-        yield
-        return
-    _live.update('', refresh=True)
-    if _res: print(_md(_res))
-    _res = ''
-    _live.stop()
-    try: yield
-    finally: _live.start()
+    async def display(self, stream, md=Markdown):
+        "Render streaming Markdown, or print the complete response once in raw mode."
+        live = nullcontext() if self.raw else Live(Spinner("dots", text="Connecting..."), auto_refresh=False)
+        with live as self.live, set_ctx(_terminal, self):
+            async for self.text in stream:
+                if self.live is not None: self.live.update(md(self.text.removeprefix(self.shown)), refresh=True)
+        if self.raw: self.print(self.text)
+
+    @contextmanager
+    def pause(self):
+        if self.live is None or IN_NOTEBOOK:
+            yield
+            return
+        self.live.stop()
+        self.shown = self.text.rstrip()
+        self.live.update('')
+        try: yield
+        finally: self.live.start()
+
+_terminal = ContextVar('terminal', default=_Terminal())
+
+def _ask_permission():
+    prompt = "Execute this? (y/n/a=always/suggestion): "
+    if sys.stdin.isatty(): return input(prompt)
+    with open('/dev/tty') as tty: return console.input(prompt, stream=tty)
 
 def _preview(v):
     s = str(v)
@@ -237,17 +253,16 @@ def with_permission(action_desc):
     def decorator(func):
         @wraps(func)
         def wrapper(*args, **kwargs):
-            with _pause_live():
+            term = _terminal.get()
+            with term.pause():
                 details = dict(args=[_preview(v) for v in args], kwargs={k:_preview(v) for k,v in kwargs.items()}) if args else kwargs
-                print(f"About to {action_desc} with the following arguments:", str(details))
-                if IN_NOTEBOOK or func.__name__ in _always_allow: return func(*args, **kwargs)
-                res = input("Execute this? (y/n/a=always/suggestion): ").lower().strip()
-                print()
-            
-            if res == 'a': _always_allow.add(func.__name__)
+                term.print(f"About to {action_desc} with the following arguments:", str(details))
+                if IN_NOTEBOOK or func.__name__ in term.allowed: return func(*args, **kwargs)
+                res = _ask_permission().lower().strip()
+                term.print()
+            if res == 'a': term.allowed.add(func.__name__)
             if res in ('y','a'): return func(*args, **kwargs)
-            elif res == 'n': return "[Command cancelled by user]"
-            else: return res
+            return "[Command cancelled by user]" if res == 'n' else res
         return wrapper
     return decorator
 
@@ -294,7 +309,6 @@ sps = {'default': sp, 'sassy': ssp}
 @delegates(AsyncChat)
 def get_sage(model=default_cfg['model'], mode='default', search=False, use_safecmd=False, custom_instructions=None, **kwargs):
     t = tools + [bash] if use_safecmd else tools
-    if use_safecmd: _always_allow.add('bash')
     sysp = sps[mode]
     if custom_instructions: sysp += f'\n\n<custom_instructions>\n{custom_instructions}\n</custom_instructions>'
     return AsyncChat(model=resolve_model(model), sp=sysp, tools=t, search=search, **kwargs)
@@ -302,14 +316,11 @@ def get_sage(model=default_cfg['model'], mode='default', search=False, use_safec
 # %% #2788faf4
 @delegates(AsyncChat._call)
 async def get_res(sage, q, think=None, **kwargs):
-    global _res
-    _res = ""
     acc = StreamAccum(sage)
     kw = dict(max_steps=10, stream=True, think=think) | kwargs
     async for chunk in await sage(Msg(role='user', content=[Text(q)]), **kw):
         if not acc(chunk): continue
-        _res = acc.txt
-        yield _res
+        yield acc.txt
 
 # %% #4e6e4d92
 class Log: id:int; timestamp:str; query:str; response:str; model:str; mode:str
@@ -322,6 +333,13 @@ def mk_db():
     return db
 
 # %% #3d0579e0
+def _query(query, n, pid, skip_system):
+    ctxt = '' if skip_system else _sys_info()
+    if n is None or n < 0: n = tmux_history_lim()
+    if history := get_history(n, pid): ctxt += f'<terminal_history>\n{history}\n</terminal_history>'
+    if not sys.stdin.isatty() and not IN_NOTEBOOK: ctxt += f'\n<context>\n{sys.stdin.read()}</context>'
+    return f'{ctxt}\n<query>\n{" ".join(query)}\n</query>'
+
 @call_parse
 async def main(
     query: Annotated[str, 'The query to send to the LLM', dict(nargs='+')],
@@ -342,51 +360,19 @@ async def main(
     raw: bool = False,  # Skip markdown rendering and print plain text
     custom_instructions: str = None,  # Extra instructions appended to the system prompt
 ):
-    opts = get_opts(history_lines=history_lines, model=model, mode=mode, search=search, api_name=api_name, base_url=base_url, api_key=api_key,
-        code_theme=code_theme, code_lexer=code_lexer, think=think, trust=trust, safecmd=None, log=None,
-        custom_instructions=custom_instructions)
-    if opts.trust: _always_allow.update(t.strip() for t in opts.trust.split(','))
-    res=""
+    args = locals()
+    opts = get_opts(**{k:args.get(k) for k in default_cfg})
+    if opts.mode not in sps: raise ValueError(f"{opts.mode} is not valid. Must be one of the following: {list(sps)}")
+    term = _Terminal(opts.trust, raw)
     try:
-        with (nullcontext() if raw else Live(Spinner("dots", text="Connecting..."), auto_refresh=False)) as live:
-            global _live, _md
-            _live = live
-            if opts.mode not in sps: raise Exception(f"{opts.mode} is not valid. Must be one of the following: {list(sps)}")
-            
-            _md = noop if raw else partial(Markdown, code_theme=opts.code_theme, inline_code_lexer=opts.code_lexer,
-                inline_code_theme=opts.code_theme)
-            if raw:
-                global print
-                print = builtins.print
-            query = ' '.join(query)
-            ctxt = '' if skip_system else _sys_info()
-
-            # Get tmux history if in a tmux session
-            if opts.history_lines is None or opts.history_lines < 0: opts.history_lines = tmux_history_lim()
-            history = get_history(opts.history_lines, pid)
-            if history: ctxt += f'<terminal_history>\n{history}\n</terminal_history>'
-
-            # Read from redirect stdin if available
-            if not sys.stdin.isatty() and not IN_NOTEBOOK:
-                ctxt += f'\n<context>\n{sys.stdin.read()}</context>'
-                # Restore stdin to tty
-                try: sys.stdin = open('/dev/tty')
-                except OSError: pass
-            
-            query = f'{ctxt}\n<query>\n{query}\n</query>'
-
-            sage = get_sage(opts.model, opts.mode, search=opts.search, use_safecmd=opts.safecmd, custom_instructions=opts.custom_instructions,
-                api_name=opts.api_name or None, base_url=opts.base_url, api_key=opts.api_key)
-            async for res in get_res(sage, query, think=opts.think):
-                if not raw: live.update(_md(res), refresh=True)
-            if raw: builtins.print(res)
-            
-        # Handle logging if the log flag is set
+        query = _query(query, opts.history_lines, pid, skip_system)
+        sage = get_sage(opts.model, opts.mode, search=opts.search, use_safecmd=opts.safecmd, custom_instructions=opts.custom_instructions,
+            api_name=opts.api_name or None, base_url=opts.base_url, api_key=opts.api_key)
+        md = partial(Markdown, code_theme=opts.code_theme, inline_code_lexer=opts.code_lexer, inline_code_theme=opts.code_theme)
+        await term.display(get_res(sage, query, think=opts.think), md)
         if opts.log:
-            db = mk_db()
-            db.logs.insert(Log(timestamp=datetime.now().isoformat(), query=query,
-                response=res, model=opts.model, mode=opts.mode))
-    except KeyboardInterrupt: print("Interrupted.")
+            mk_db().logs.insert(Log(timestamp=datetime.now().isoformat(), query=query, response=term.text, model=opts.model, mode=opts.mode))
+    except KeyboardInterrupt: term.print("Interrupted.")
 
 # %% #f093b48b
 def extract_cf(idx): return re.findall(r'```(\w+)?\n(.*?)\n```', mk_db().logs()[-1].response, re.DOTALL)[idx][1]
