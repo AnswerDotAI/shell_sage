@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 1.1.10
+
+### Bug Fixes
+
+- Preserve capitalization in suggested commands and filenames ([#110](https://github.com/AnswerDotAI/shell_sage/pull/110)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 1.1.9
 
 ### Bug Fixes
