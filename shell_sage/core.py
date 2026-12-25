@@ -257,12 +257,14 @@ def with_permission(action_desc):
             with term.pause():
                 details = dict(args=[_preview(v) for v in args], kwargs={k:_preview(v) for k,v in kwargs.items()}) if args else kwargs
                 term.print(f"About to {action_desc} with the following arguments:", str(details))
-                if IN_NOTEBOOK or func.__name__ in term.allowed: return func(*args, **kwargs)
-                res = _ask_permission().lower().strip()
-                term.print()
-            if res == 'a': term.allowed.add(func.__name__)
-            if res in ('y','a'): return func(*args, **kwargs)
-            return "[Command cancelled by user]" if res == 'n' else res
+                if not IN_NOTEBOOK and func.__name__ not in term.allowed:
+                    reply = _ask_permission().strip()
+                    term.print()
+                    answer = reply.lower()
+                    if answer == 'a': term.allowed.add(func.__name__)
+                    elif answer == 'n': return "[Command cancelled by user]"
+                    elif answer != 'y': return reply
+            return func(*args, **kwargs)
         return wrapper
     return decorator
 
