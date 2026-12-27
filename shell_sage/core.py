@@ -31,7 +31,7 @@ from fastllm.acomplete import resolve_model
 from aidialog.msg_parts import Msg, Text
 
 import rgapi
-import asyncio,os,pyperclip,re,subprocess,sys,builtins
+import asyncio,os,pyperclip,re,subprocess,sys,builtins,inspect
 from typing import Annotated
 
 # %% #4d0676fd
@@ -245,18 +245,14 @@ def _ask_permission():
     if sys.stdin.isatty(): return input(prompt)
     with open('/dev/tty') as tty: return console.input(prompt, stream=tty)
 
-def _preview(v):
-    s = str(v)
-    return s if len(s) <= 50 else s[:50] + '...'
-
 def with_permission(action_desc):
     def decorator(func):
         @wraps(func)
         def wrapper(*args, **kwargs):
             term = _terminal.get()
             with term.pause():
-                details = dict(args=[_preview(v) for v in args], kwargs={k:_preview(v) for k,v in kwargs.items()}) if args else kwargs
-                term.print(f"About to {action_desc} with the following arguments:", str(details))
+                details = inspect.signature(func).bind(*args, **kwargs).arguments
+                builtins.print(f"{action_desc} ({func.__name__}):", details)
                 if not IN_NOTEBOOK and func.__name__ not in term.allowed:
                     reply = _ask_permission().strip()
                     term.print()
@@ -316,7 +312,7 @@ def get_sage(model=default_cfg['model'], mode='default', search=False, use_safec
     return AsyncChat(model=resolve_model(model), sp=sysp, tools=t, search=search, **kwargs)
 
 # %% #2788faf4
-@delegates(AsyncChat._call)
+@delegates(AsyncChat.__call__, but=['msg','stream'])
 async def get_res(sage, q, think=None, **kwargs):
     acc = StreamAccum(sage)
     kw = dict(max_steps=10, stream=True, think=think) | kwargs
