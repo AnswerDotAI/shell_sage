@@ -2,6 +2,13 @@
 
 <!-- do not remove -->
 
+## 1.1.11
+
+### Bug Fixes
+
+- Show the tool name and complete arguments before execution ([#111](https://github.com/AnswerDotAI/shell_sage/pull/111)), thanks to [@jph00](https://github.com/jph00)
+
+
 ## 1.1.10
 
 ### Bug Fixes
