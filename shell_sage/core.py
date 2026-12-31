@@ -238,6 +238,18 @@ class _Terminal:
         try: yield
         finally: self.live.start()
 
+    def confirm(self, action, name, details):
+        "Return None to run the tool, or a message to return instead."
+        with self.pause():
+            builtins.print(f"{action} ({name}):", details)
+            if IN_NOTEBOOK or name in self.allowed: return
+            reply = _ask_permission().strip()
+            self.print()
+            answer = reply.lower()
+            if answer == 'a': self.allowed.add(name)
+            elif answer == 'n': return "[Command cancelled by user]"
+            elif answer != 'y': return reply
+
 _terminal = ContextVar('terminal', default=_Terminal())
 
 def _ask_permission():
@@ -249,17 +261,9 @@ def with_permission(action_desc):
     def decorator(func):
         @wraps(func)
         def wrapper(*args, **kwargs):
-            term = _terminal.get()
-            with term.pause():
-                details = inspect.signature(func).bind(*args, **kwargs).arguments
-                builtins.print(f"{action_desc} ({func.__name__}):", details)
-                if not IN_NOTEBOOK and func.__name__ not in term.allowed:
-                    reply = _ask_permission().strip()
-                    term.print()
-                    answer = reply.lower()
-                    if answer == 'a': term.allowed.add(func.__name__)
-                    elif answer == 'n': return "[Command cancelled by user]"
-                    elif answer != 'y': return reply
+            details = inspect.signature(func).bind(*args, **kwargs).arguments
+            reply = _terminal.get().confirm(action_desc, func.__name__, details)
+            if reply is not None: return reply
             return func(*args, **kwargs)
         return wrapper
     return decorator

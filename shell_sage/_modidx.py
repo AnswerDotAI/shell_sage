@@ -27,9 +27,6 @@ d = { 'settings': { 'branch': 'main',
                                  'shell_sage.core._Terminal': ('core.html#_terminal', 'shell_sage/core.py'),
                                  'shell_sage.core._ask_permission': ('core.html#_ask_permission', 'shell_sage/core.py'),
                                  'shell_sage.core.with_permission': ('core.html#with_permission', 'shell_sage/core.py'),
-                                 'shell_sage.core._Terminal.__init__': ('core.html#_terminal.__init__', 'shell_sage/core.py'),
-                                 'shell_sage.core._Terminal.display': ('core.html#_terminal.display', 'shell_sage/core.py'),
-                                 'shell_sage.core._Terminal.pause': ('core.html#_terminal.pause', 'shell_sage/core.py'),
                                  'shell_sage.core.rg': ('core.html#rg', 'shell_sage/core.py'),
                                  'shell_sage.core.ls': ('core.html#ls', 'shell_sage/core.py'),
                                  'shell_sage.core.fd': ('core.html#fd', 'shell_sage/core.py'),
@@ -40,6 +37,10 @@ d = { 'settings': { 'branch': 'main',
                                  'shell_sage.core._query': ('core.html#_query', 'shell_sage/core.py'),
                                  'shell_sage.core.main': ('core.html#main', 'shell_sage/core.py'),
                                  'shell_sage.core.extract_cf': ('core.html#extract_cf', 'shell_sage/core.py'),
-                                 'shell_sage.core.extract': ('core.html#extract', 'shell_sage/core.py')}}}
+                                 'shell_sage.core.extract': ('core.html#extract', 'shell_sage/core.py'),
+                                 'shell_sage.core._Terminal.__init__': ('core.html#_terminal.__init__', 'shell_sage/core.py'),
+                                 'shell_sage.core._Terminal.display': ('core.html#_terminal.display', 'shell_sage/core.py'),
+                                 'shell_sage.core._Terminal.pause': ('core.html#_terminal.pause', 'shell_sage/core.py'),
+                                 'shell_sage.core._Terminal.confirm': ('core.html#_terminal.confirm', 'shell_sage/core.py')}}}
 
 docs = {'Docs': ['shell_sage.core', 'shell_sage.config']}
